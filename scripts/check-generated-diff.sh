@@ -5,16 +5,16 @@ set -euo pipefail
 
 max_lines="${GENERATED_DIFF_MAX_LINES:-500}"
 
-if git diff --quiet --exit-code; then
+if git diff HEAD --quiet --exit-code; then
   echo "Generated files are up to date."
   exit 0
 fi
 
-git diff --compact-summary
+git diff HEAD --compact-summary
 echo
 patch="$(mktemp)"
 trap 'rm -f "$patch"' EXIT
-git diff >"$patch"
+git diff HEAD >"$patch"
 total="$(wc -l <"$patch" | tr -d ' ')"
 head -n "$max_lines" "$patch"
 if [ "$total" -gt "$max_lines" ]; then
