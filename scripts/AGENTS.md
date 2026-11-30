@@ -10,6 +10,7 @@ Python and Bash tooling for digest-pinned OpenAPI generation and API-free Terraf
 | Adapt response envelopes for generator | `prepare-openapi.py` | Original OpenAPI -> generator-only projection |
 | Check operation coverage | `check-operation-parity.py` | OpenAPI + `operation-parity.json` -> validation result |
 | Validate shipped examples | `check-examples.py` | Local provider + copied `examples/` -> Terraform validation |
+| Show drift after `make generate` | `check-generated-diff.sh` | Working tree -> capped patch and failure when tracked files changed |
 | Projection regression coverage | `test_prepare_openapi.py` | Supported/unsupported union shapes and preservation |
 
 ## Contract Invariants

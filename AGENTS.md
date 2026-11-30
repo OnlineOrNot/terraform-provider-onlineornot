@@ -67,9 +67,10 @@ make check-contract        # Fetch verified schema, then check operation coverag
 make generate-schemas      # Rewrite generated resource schemas
 make docs                  # Rewrite formatted examples and registry docs
 make generate              # Full schema + docs pipeline
+make check-generated       # Fail with the (capped) patch if tracked files changed
 ```
 
-- Local lifecycle tests use Terraform against loopback HTTP servers; install Terraform or set `TF_ACC_TERRAFORM_PATH`. CI pins Terraform 1.13.5 for this suite.
+- Local lifecycle tests use Terraform against loopback HTTP servers; install Terraform or set `TF_ACC_TERRAFORM_PATH`. CI pins Terraform 1.13.5 for this suite; `.terraform-version` declares the same version for local tooling.
 - `make testacc` sets `TF_ACC=1` and mutates real API resources using `ONLINEORNOT_API_KEY`. CI runs live acceptance only on pushes to `main`.
 - `make install` targets only version `0.0.1` on `darwin_arm64`. Its `build` prerequisite uses `go build ./...`; verify the root provider binary exists and is current before copying it.
 - `make release VERSION=...` creates and pushes a tag; it is a release operation, not verification.
