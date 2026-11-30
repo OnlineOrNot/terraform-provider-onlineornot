@@ -59,6 +59,11 @@ docs: fetch-schema
 generate: generate-schemas docs
 	@echo "Generation complete!"
 
+# Fail with the printed patch when generation changed tracked files (used by CI)
+.PHONY: check-generated
+check-generated:
+	./scripts/check-generated-diff.sh
+
 # Install the provider locally for development
 .PHONY: install
 install: build
