@@ -243,33 +243,17 @@ func (r *CheckResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanR
 			resp.Diagnostics.AddAttributeError(path.Root("certificate_expiry_alerts"), certificateExpiryAlertsBrowserSummary, certificateExpiryAlertsBrowserDetail)
 			return
 		}
-		// Certificate alerts need an uptime check with an https URL. Browser
-		// conversions reset alerts to false in the omitted block below.
-		if !browser && !plan.Url.IsNull() && !plan.Url.IsUnknown() && !isHTTPSURL(plan.Url.ValueString()) {
-			if !plan.CertificateExpiryAlerts.IsNull() && !plan.CertificateExpiryAlerts.IsUnknown() && plan.CertificateExpiryAlerts.ValueBool() {
-				// Covers both configured true and alerts inherited from state
-				// when the URL changes away from https.
-				resp.Diagnostics.AddAttributeError(path.Root("certificate_expiry_alerts"), certificateExpiryAlertsTargetSummary, certificateExpiryAlertsTargetDetail)
-				return
-			}
-			// Clearing alerts in the same update that moves off https cannot
-			// send the field: the API only accepts it on https targets.
-			if !req.State.Raw.IsNull() && !config.CertificateExpiryAlerts.IsNull() && !config.CertificateExpiryAlerts.IsUnknown() && !config.CertificateExpiryAlerts.ValueBool() {
-				var state checkModel
-				resp.Diagnostics.Append(req.State.Get(ctx, r.modelTarget(&state))...)
-				if resp.Diagnostics.HasError() {
-					return
-				}
-				if !state.CertificateExpiryAlerts.IsNull() && !state.CertificateExpiryAlerts.IsUnknown() && state.CertificateExpiryAlerts.ValueBool() {
-					resp.Diagnostics.AddAttributeError(path.Root("certificate_expiry_alerts"), certificateExpiryAlertsTargetSummary, certificateExpiryAlertsTargetDetail)
-					return
-				}
-			}
+		// Certificate alerts need an uptime check with an https URL, but
+		// false is allowed on any uptime check and clears alerts on conversion.
+		if !browser && !config.CertificateExpiryAlerts.IsNull() && config.CertificateExpiryAlerts.ValueBool() &&
+			!plan.Url.IsNull() && !plan.Url.IsUnknown() && !isHTTPSURL(plan.Url.ValueString()) {
+			resp.Diagnostics.AddAttributeError(path.Root("certificate_expiry_alerts"), certificateExpiryAlertsTargetSummary, certificateExpiryAlertsTargetDetail)
+			return
 		}
-		// Omitted alerts keep the prior value, but the API turns them off
-		// when the planned target no longer supports them, and reports false.
+		// Omitted alerts keep the prior value, except browser conversions and
+		// moves to http clear them and report false.
 		if config.CertificateExpiryAlerts.IsNull() && !req.State.Raw.IsNull() {
-			if browser {
+			if browser || (!plan.Url.IsNull() && !plan.Url.IsUnknown() && !isHTTPSURL(plan.Url.ValueString())) {
 				resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("certificate_expiry_alerts"), types.BoolValue(false))...)
 			} else if plan.Type.IsUnknown() || plan.Script.IsUnknown() {
 				// The check may still become a browser check during apply.
@@ -423,15 +407,7 @@ func checkModelToClient(ctx context.Context, data *checkModel, forcedInputType s
 	// The API rejects the field on browser checks, even false.
 	if check.Type != browserCheckType && data.Script.ValueString() == "" {
 		check.DomainExpiryAlerts = knownBoolPointer(data.DomainExpiryAlerts)
-	}
-	if check.Type != browserCheckType && data.Script.ValueString() == "" {
-		if isHTTPSURL(check.URL) {
-			check.CertificateExpiryAlerts = knownBoolPointer(data.CertificateExpiryAlerts)
-		} else if data.CertificateExpiryAlerts.ValueBool() {
-			diags.AddAttributeError(path.Root("certificate_expiry_alerts"), certificateExpiryAlertsTargetSummary, certificateExpiryAlertsTargetDetail)
-		}
-	} else if data.CertificateExpiryAlerts.ValueBool() {
-		diags.AddAttributeError(path.Root("certificate_expiry_alerts"), certificateExpiryAlertsBrowserSummary, certificateExpiryAlertsBrowserDetail)
+		check.CertificateExpiryAlerts = knownBoolPointer(data.CertificateExpiryAlerts)
 	}
 
 	if !data.TestRegions.IsNull() && !data.TestRegions.IsUnknown() {
@@ -769,6 +745,10 @@ func (r *CheckResource) Update(ctx context.Context, req resource.UpdateRequest, 
 	}
 	if check.CertificateExpiryAlerts == nil {
 		delete(fields, "certificate_expiry_alerts")
+	}
+	// Send false with a URL move away from https so alerts clear in one PATCH.
+	if check.CertificateExpiryAlerts != nil && state.CertificateExpiryAlerts.ValueBool() && !data.CertificateExpiryAlerts.ValueBool() {
+		fields["certificate_expiry_alerts"] = false
 	}
 	// URL absence is meaningful when switching to script-controlled execution.
 	var config checkModel
