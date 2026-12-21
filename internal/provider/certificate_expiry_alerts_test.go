@@ -400,25 +400,33 @@ func TestBrowserChecksOmitCertificateExpiryAlerts(t *testing.T) {
 // The API turns alerts off when a check becomes a browser check, so an
 // omitted attribute plans false instead of keeping the prior true.
 func TestCertificateExpiryAlertsTurnOffOnBrowserConversion(t *testing.T) {
-	api := newCertificateExpiryAPI(t)
-	defer api.server.Close()
-	address := "onlineornot_check.test"
-	browser := certificateExpiryConfig(api.server.URL, "check", "type = \"BROWSER_CHECK\"\n "+certificateExpiryScript, "")
-	resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testAccProtoV6ProviderFactories, Steps: []resource.TestStep{
-		{Config: certificateExpiryConfig(api.server.URL, "check", `url = "https://api.example.com/health"`, "certificate_expiry_alerts = true")},
-		{
-			Config: browser,
-			ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{
-				plancheck.ExpectResourceAction(address, plancheck.ResourceActionUpdate),
-				plancheck.ExpectKnownValue(address, tfjsonpath.New("certificate_expiry_alerts"), knownvalue.Bool(false)),
-			}},
-			Check: resource.ComposeTestCheckFunc(
-				resource.TestCheckResourceAttr(address, "certificate_expiry_alerts", "false"),
-				api.expectNoCertificateExpiryAlerts("PATCH"),
-			),
-		},
-		{Config: browser, PlanOnly: true},
-	}})
+	browsers := map[string]string{
+		"script":   "type = \"BROWSER_CHECK\"\n " + certificateExpiryScript,
+		"http_url": "type = \"BROWSER_CHECK\"\n url = \"http://www.example.com/\"",
+	}
+	for name, target := range browsers {
+		t.Run(name, func(t *testing.T) {
+			api := newCertificateExpiryAPI(t)
+			defer api.server.Close()
+			address := "onlineornot_check.test"
+			browser := certificateExpiryConfig(api.server.URL, "check", target, "")
+			resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testAccProtoV6ProviderFactories, Steps: []resource.TestStep{
+				{Config: certificateExpiryConfig(api.server.URL, "check", `url = "https://api.example.com/health"`, "certificate_expiry_alerts = true")},
+				{
+					Config: browser,
+					ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction(address, plancheck.ResourceActionUpdate),
+						plancheck.ExpectKnownValue(address, tfjsonpath.New("certificate_expiry_alerts"), knownvalue.Bool(false)),
+					}},
+					Check: resource.ComposeTestCheckFunc(
+						resource.TestCheckResourceAttr(address, "certificate_expiry_alerts", "false"),
+						api.expectNoCertificateExpiryAlerts("PATCH"),
+					),
+				},
+				{Config: browser, PlanOnly: true},
+			}})
+		})
+	}
 }
 
 // While the type is unknown the check may become a browser check, which

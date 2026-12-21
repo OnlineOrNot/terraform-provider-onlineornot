@@ -243,8 +243,9 @@ func (r *CheckResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanR
 			resp.Diagnostics.AddAttributeError(path.Root("certificate_expiry_alerts"), certificateExpiryAlertsBrowserSummary, certificateExpiryAlertsBrowserDetail)
 			return
 		}
-		// Certificate alerts need an uptime check with an https URL.
-		if !plan.Url.IsNull() && !plan.Url.IsUnknown() && !isHTTPSURL(plan.Url.ValueString()) {
+		// Certificate alerts need an uptime check with an https URL. Browser
+		// conversions reset alerts to false in the omitted block below.
+		if !browser && !plan.Url.IsNull() && !plan.Url.IsUnknown() && !isHTTPSURL(plan.Url.ValueString()) {
 			if !plan.CertificateExpiryAlerts.IsNull() && !plan.CertificateExpiryAlerts.IsUnknown() && plan.CertificateExpiryAlerts.ValueBool() {
 				// Covers both configured true and alerts inherited from state
 				// when the URL changes away from https.
