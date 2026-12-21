@@ -37,7 +37,7 @@ func isHTTPSURL(raw string) bool {
 
 const (
 	certificateExpiryAlertsTargetSummary = "Certificate expiry alerts require an uptime check with an https URL"
-	certificateExpiryAlertsTargetDetail  = "Only uptime checks with an https URL support certificate_expiry_alerts. Use an https:// URL, or omit certificate_expiry_alerts."
+	certificateExpiryAlertsTargetDetail  = "Only uptime checks with an https URL support certificate_expiry_alerts. Use an https:// URL, or set certificate_expiry_alerts = false while the check still uses https before changing the URL away from https."
 )
 
 const (

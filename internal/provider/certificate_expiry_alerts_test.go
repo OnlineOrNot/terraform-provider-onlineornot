@@ -237,6 +237,80 @@ func TestCertificateExpiryAlertsEnabledOutsideTerraform(t *testing.T) {
 	}})
 }
 
+// Explicitly configured false is still omitted from HTTP PATCH requests,
+// which do not accept the field.
+func TestCertificateExpiryAlertsHTTPExplicitFalseUpdateOmitted(t *testing.T) {
+	api := newCertificateExpiryAPI(t)
+	defer api.server.Close()
+	address := "onlineornot_uptime_check.test"
+	config := func(name string) string {
+		return strings.Replace(certificateExpiryConfig(api.server.URL, "uptime_check", `url = "http://api.example.com/health"`, "certificate_expiry_alerts = false"), `"certificate-expiry"`, fmt.Sprintf("%q", name), 1)
+	}
+	resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testAccProtoV6ProviderFactories, Steps: []resource.TestStep{
+		{
+			Config: config("first"),
+			Check: resource.ComposeTestCheckFunc(
+				resource.TestCheckResourceAttr(address, "certificate_expiry_alerts", "false"),
+				api.expectNoCertificateExpiryAlerts("POST"),
+			),
+		},
+		{
+			Config: config("renamed"),
+			Check: resource.ComposeTestCheckFunc(
+				resource.TestCheckResourceAttr(address, "certificate_expiry_alerts", "false"),
+				api.expectNoCertificateExpiryAlerts("PATCH"),
+			),
+		},
+	}})
+}
+
+// Switching an https check with alerts enabled to http fails at plan time
+// until alerts are disabled while the check still uses https.
+func TestCertificateExpiryAlertsHTTPConversionWithInheritedAlerts(t *testing.T) {
+	for name, setting := range map[string]string{"omitted": "", "explicit_false": "certificate_expiry_alerts = false"} {
+		t.Run(name, func(t *testing.T) {
+			api := newCertificateExpiryAPI(t)
+			defer api.server.Close()
+			resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testAccProtoV6ProviderFactories, Steps: []resource.TestStep{
+				{Config: certificateExpiryConfig(api.server.URL, "uptime_check", `url = "https://api.example.com/health"`, "certificate_expiry_alerts = true")},
+				{
+					Config:      certificateExpiryConfig(api.server.URL, "uptime_check", `url = "http://api.example.com/health"`, setting),
+					PlanOnly:    true,
+					ExpectError: regexp.MustCompile(`Certificate\s+expiry\s+alerts\s+require\s+an\s+uptime\s+check\s+with\s+an\s+https\s+URL`),
+				},
+			}})
+			api.mu.Lock()
+			defer api.mu.Unlock()
+			if len(api.bodies["PATCH"]) != 0 {
+				t.Errorf("expected no PATCH, got %#v", api.bodies["PATCH"])
+			}
+		})
+	}
+}
+
+func TestCertificateExpiryAlertsDisableBeforeHTTPConversion(t *testing.T) {
+	api := newCertificateExpiryAPI(t)
+	defer api.server.Close()
+	address := "onlineornot_uptime_check.test"
+	resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testAccProtoV6ProviderFactories, Steps: []resource.TestStep{
+		{Config: certificateExpiryConfig(api.server.URL, "uptime_check", `url = "https://api.example.com/health"`, "certificate_expiry_alerts = true")},
+		{
+			Config: certificateExpiryConfig(api.server.URL, "uptime_check", `url = "https://api.example.com/health"`, "certificate_expiry_alerts = false"),
+			Check: resource.ComposeTestCheckFunc(
+				resource.TestCheckResourceAttr(address, "certificate_expiry_alerts", "false"),
+				api.expectLastBody("PATCH", false),
+			),
+		},
+		{
+			Config: certificateExpiryConfig(api.server.URL, "uptime_check", `url = "http://api.example.com/health"`, ""),
+			Check: resource.ComposeTestCheckFunc(
+				resource.TestCheckResourceAttr(address, "certificate_expiry_alerts", "false"),
+				api.expectNoCertificateExpiryAlerts("PATCH"),
+			),
+		},
+	}})
+}
+
 // Omitted alerts are not sent for http targets, which cannot use the feature.
 func TestCertificateExpiryAlertsHTTPTargetOmitted(t *testing.T) {
 	api := newCertificateExpiryAPI(t)
