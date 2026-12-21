@@ -26,6 +26,7 @@ type Check struct {
 	FollowRedirects              *bool             `json:"follow_redirects,omitempty"`
 	VerifySSL                    *bool             `json:"verify_ssl,omitempty"`
 	DomainExpiryAlerts           *bool             `json:"domain_expiry_alerts,omitempty"`
+	CertificateExpiryAlerts      *bool             `json:"certificate_expiry_alerts,omitempty"`
 	AuthUsername                 *string           `json:"auth_username,omitempty"`
 	AuthPassword                 *string           `json:"auth_password,omitempty"`
 	AlertPriority                string            `json:"alert_priority,omitempty"`

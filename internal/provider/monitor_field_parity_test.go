@@ -55,6 +55,33 @@ func TestBrowserCheckSchemaOmitsDomainExpiryAlerts(t *testing.T) {
 	}
 }
 
+func TestCheckSchemasIncludeCertificateExpiryAlerts(t *testing.T) {
+	for name, resource := range map[string]frameworkresource.Resource{
+		"generic": NewCheckResource(),
+		"uptime":  NewUptimeCheckResource(),
+	} {
+		t.Run(name, func(t *testing.T) {
+			requireSchemaFields(t, resource, "certificate_expiry_alerts")
+		})
+	}
+}
+
+func TestNonHTTPSAndBrowserCheckSchemasOmitCertificateExpiryAlerts(t *testing.T) {
+	for name, resource := range map[string]frameworkresource.Resource{
+		"browser": NewBrowserCheckResource(),
+		"dns":     NewDNSCheckResource(),
+		"tcp":     NewTCPCheckResource(),
+	} {
+		t.Run(name, func(t *testing.T) {
+			resp := &frameworkresource.SchemaResponse{}
+			resource.Schema(context.Background(), frameworkresource.SchemaRequest{}, resp)
+			if _, ok := resp.Schema.Attributes["certificate_expiry_alerts"]; ok {
+				t.Fatalf("%s must not have certificate_expiry_alerts", name)
+			}
+		})
+	}
+}
+
 func TestTypedMonitorAndHeartbeatSchemasIncludeMissingAlertChannels(t *testing.T) {
 	requireSchemaFields(t, NewDNSCheckResource(), "pushover_alerts")
 	requireSchemaFields(t, NewTCPCheckResource(), "pushover_alerts")

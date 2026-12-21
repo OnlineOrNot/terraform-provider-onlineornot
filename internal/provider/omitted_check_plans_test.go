@@ -46,7 +46,7 @@ func TestOmittedCheckFieldsTerraformLifecycle(t *testing.T) {
 				return
 			}
 			if drifted && r.Method == "PATCH" {
-				for _, key := range []string{"alert_priority", "follow_redirects", "verify_ssl", "test_interval", "timeout", "test_regions", "user_alerts", "reminder_alert_interval_minutes", "paused", "muted", "type", "version", "auth_username", "auth_password", "domain_expiry_alerts"} {
+				for _, key := range []string{"alert_priority", "follow_redirects", "verify_ssl", "test_interval", "timeout", "test_regions", "user_alerts", "reminder_alert_interval_minutes", "paused", "muted", "type", "version", "auth_username", "auth_password", "domain_expiry_alerts", "certificate_expiry_alerts"} {
 					if _, ok := input[key]; ok {
 						t.Errorf("PATCH sends omitted %s: %v", key, input)
 					}
@@ -118,6 +118,7 @@ resource "onlineornot_status_page_component" "api" {
 		plancheck.ExpectKnownValue(api, tfjsonpath.New("follow_redirects"), knownvalue.Bool(false)),
 		plancheck.ExpectKnownValue(api, tfjsonpath.New("verify_ssl"), knownvalue.Bool(true)),
 		plancheck.ExpectKnownValue(api, tfjsonpath.New("domain_expiry_alerts"), knownvalue.Bool(true)),
+		plancheck.ExpectKnownValue(api, tfjsonpath.New("certificate_expiry_alerts"), knownvalue.Bool(true)),
 		plancheck.ExpectKnownValue(api, tfjsonpath.New("test_regions"), knownvalue.ListExact([]knownvalue.Check{knownvalue.StringExact("US_EAST_1")})),
 		plancheck.ExpectKnownValue(api, tfjsonpath.New("auth_password"), knownvalue.Null()),
 		plancheck.ExpectKnownValue(api, tfjsonpath.New("version"), knownvalue.Null()),
@@ -135,6 +136,7 @@ resource "onlineornot_status_page_component" "api" {
 				c["follow_redirects"] = false
 				c["verify_ssl"] = true
 				c["domain_expiry_alerts"] = true
+				c["certificate_expiry_alerts"] = true
 				c["test_regions"] = []string{"US_EAST_1"}
 			}
 			component["status"] = "MAJOR_OUTAGE"
