@@ -145,6 +145,10 @@ func TestExplicitAPIDefaultPlans(t *testing.T) {
 			if tc.kind == "check" || tc.kind == "uptime_check" || tc.kind == "dns_check" || tc.kind == "tcp_check" {
 				tc.expected["domain_expiry_alerts"] = knownvalue.Bool(false)
 			}
+			// Certificate expiry alerts only exist for uptime (and generic) checks.
+			if tc.kind == "check" || tc.kind == "uptime_check" {
+				tc.expected["certificate_expiry_alerts"] = knownvalue.Bool(false)
+			}
 			for field, expected := range tc.expected {
 				checks = append(checks, plancheck.ExpectKnownValue("onlineornot_"+tc.kind+".test", tfjsonpath.New(field), expected))
 			}

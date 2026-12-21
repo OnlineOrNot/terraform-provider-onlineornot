@@ -45,11 +45,13 @@ func NewBrowserCheckResource() resource.Resource {
 const browserCheckType = "BROWSER_CHECK"
 
 // checkModel is the generic and uptime check model. The browser check
-// resource has no domain_expiry_alerts attribute, so it reads and writes only
-// the embedded checkFields; see modelTarget.
+// resource has no domain_expiry_alerts or certificate_expiry_alerts
+// attribute, so it reads and writes only the embedded checkFields; see
+// modelTarget.
 type checkModel struct {
 	checkFields
-	DomainExpiryAlerts types.Bool `tfsdk:"domain_expiry_alerts"`
+	CertificateExpiryAlerts types.Bool `tfsdk:"certificate_expiry_alerts"`
+	DomainExpiryAlerts      types.Bool `tfsdk:"domain_expiry_alerts"`
 }
 
 type checkFields struct {
@@ -103,8 +105,8 @@ func (r *CheckResource) browserOnly() bool {
 }
 
 // modelTarget is what Get and Set read into and write from. Browser checks
-// run scripts, so onlineornot_browser_check has no domain_expiry_alerts
-// attribute and uses only the embedded fields.
+// run scripts, so onlineornot_browser_check has no domain_expiry_alerts or
+// certificate_expiry_alerts attribute and uses only the embedded fields.
 func (r *CheckResource) modelTarget(data *checkModel) any {
 	if r.browserOnly() {
 		return &data.checkFields
@@ -139,8 +141,10 @@ func (r *CheckResource) Schema(ctx context.Context, req resource.SchemaRequest, 
 	resp.Schema.Attributes["paused"] = pausedAttribute("check")
 	resp.Schema.Attributes["muted"] = mutedAttribute("check")
 	if r.browserOnly() {
+		delete(resp.Schema.Attributes, "certificate_expiry_alerts")
 		delete(resp.Schema.Attributes, "domain_expiry_alerts")
 	} else {
+		resp.Schema.Attributes["certificate_expiry_alerts"] = certificateExpiryAlertsAttribute()
 		resp.Schema.Attributes["domain_expiry_alerts"] = domainExpiryAlertsAttribute()
 	}
 
@@ -175,6 +179,13 @@ func (r *CheckResource) ValidateConfig(ctx context.Context, req resource.Validat
 	}
 	if isBrowserCheckModel(data) && !data.DomainExpiryAlerts.IsNull() && !data.DomainExpiryAlerts.IsUnknown() {
 		resp.Diagnostics.AddAttributeError(path.Root("domain_expiry_alerts"), domainExpiryAlertsBrowserSummary, domainExpiryAlertsBrowserDetail)
+	}
+	if isBrowserCheckModel(data) && !data.CertificateExpiryAlerts.IsNull() && !data.CertificateExpiryAlerts.IsUnknown() {
+		resp.Diagnostics.AddAttributeError(path.Root("certificate_expiry_alerts"), certificateExpiryAlertsBrowserSummary, certificateExpiryAlertsBrowserDetail)
+	}
+	if !data.CertificateExpiryAlerts.IsNull() && !data.CertificateExpiryAlerts.IsUnknown() && data.CertificateExpiryAlerts.ValueBool() &&
+		!data.Url.IsNull() && !data.Url.IsUnknown() && !isHTTPSURL(data.Url.ValueString()) {
+		resp.Diagnostics.AddAttributeError(path.Root("certificate_expiry_alerts"), certificateExpiryAlertsTargetSummary, certificateExpiryAlertsTargetDetail)
 	}
 }
 
@@ -226,6 +237,26 @@ func (r *CheckResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanR
 			} else if plan.Type.IsUnknown() || plan.Script.IsUnknown() {
 				// The check may still become a browser check during apply.
 				resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("domain_expiry_alerts"), types.BoolUnknown())...)
+			}
+		}
+		if browser && !config.CertificateExpiryAlerts.IsNull() {
+			resp.Diagnostics.AddAttributeError(path.Root("certificate_expiry_alerts"), certificateExpiryAlertsBrowserSummary, certificateExpiryAlertsBrowserDetail)
+			return
+		}
+		// Certificate alerts need an uptime check with an https URL.
+		if !config.CertificateExpiryAlerts.IsNull() && config.CertificateExpiryAlerts.ValueBool() &&
+			!plan.Url.IsNull() && !plan.Url.IsUnknown() && !isHTTPSURL(plan.Url.ValueString()) {
+			resp.Diagnostics.AddAttributeError(path.Root("certificate_expiry_alerts"), certificateExpiryAlertsTargetSummary, certificateExpiryAlertsTargetDetail)
+			return
+		}
+		// Omitted alerts keep the prior value, but the API turns them off
+		// when the planned target no longer supports them, and reports false.
+		if config.CertificateExpiryAlerts.IsNull() && !req.State.Raw.IsNull() {
+			if browser {
+				resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("certificate_expiry_alerts"), types.BoolValue(false))...)
+			} else if plan.Type.IsUnknown() || plan.Script.IsUnknown() {
+				// The check may still become a browser check during apply.
+				resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("certificate_expiry_alerts"), types.BoolUnknown())...)
 			}
 		}
 	}
@@ -375,6 +406,15 @@ func checkModelToClient(ctx context.Context, data *checkModel, forcedInputType s
 	// The API rejects the field on browser checks, even false.
 	if check.Type != browserCheckType && data.Script.ValueString() == "" {
 		check.DomainExpiryAlerts = knownBoolPointer(data.DomainExpiryAlerts)
+	}
+	if check.Type != browserCheckType && data.Script.ValueString() == "" {
+		if isHTTPSURL(check.URL) {
+			check.CertificateExpiryAlerts = knownBoolPointer(data.CertificateExpiryAlerts)
+		} else if data.CertificateExpiryAlerts.ValueBool() {
+			diags.AddAttributeError(path.Root("certificate_expiry_alerts"), certificateExpiryAlertsTargetSummary, certificateExpiryAlertsTargetDetail)
+		}
+	} else if data.CertificateExpiryAlerts.ValueBool() {
+		diags.AddAttributeError(path.Root("certificate_expiry_alerts"), certificateExpiryAlertsBrowserSummary, certificateExpiryAlertsBrowserDetail)
 	}
 
 	if !data.TestRegions.IsNull() && !data.TestRegions.IsUnknown() {
@@ -526,6 +566,7 @@ func (r *CheckResource) populateModelFromAPI(ctx context.Context, data *checkMod
 		data.VerifySsl = types.BoolNull()
 	}
 	data.DomainExpiryAlerts = domainExpiryAlertsValue(check.DomainExpiryAlerts)
+	data.CertificateExpiryAlerts = certificateExpiryAlertsValue(check.CertificateExpiryAlerts)
 
 	// List fields - convert slices to Terraform lists
 	if len(check.TestRegions) > 0 {
@@ -705,9 +746,17 @@ func (r *CheckResource) Update(ctx context.Context, req resource.UpdateRequest, 
 		return
 	}
 	// A nil pointer would reach the field map as JSON null, which browser
-	// checks reject like any other value.
+	// checks reject like any other value. Explicitly configured false still
+	// reaches PATCH so alerts can be turned off before leaving https.
 	if check.DomainExpiryAlerts == nil {
 		delete(fields, "domain_expiry_alerts")
+	}
+	if check.CertificateExpiryAlerts == nil {
+		if _, configured := fields["certificate_expiry_alerts"]; configured {
+			fields["certificate_expiry_alerts"] = data.CertificateExpiryAlerts.ValueBool()
+		} else {
+			delete(fields, "certificate_expiry_alerts")
+		}
 	}
 	// URL absence is meaningful when switching to script-controlled execution.
 	var config checkModel

@@ -116,6 +116,26 @@ func TestCheckPayloadsDistinguishDisabledFromOmittedDomainExpiryAlerts(t *testin
 	}
 }
 
+func TestCheckPayloadsDistinguishDisabledFromOmittedCertificateExpiryAlerts(t *testing.T) {
+	for name, test := range map[string]struct {
+		value    *bool
+		expected any
+		present  bool
+	}{
+		"omitted":  {nil, nil, false},
+		"disabled": {boolPointer(false), false, true},
+		"enabled":  {boolPointer(true), true, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			payload := &Check{Name: "API", URL: "https://example.com", CertificateExpiryAlerts: test.value}
+			value, ok := payloadMap(t, payload)["certificate_expiry_alerts"]
+			if ok != test.present || value != test.expected {
+				t.Errorf("check: expected certificate_expiry_alerts present=%v value=%v, got present=%v value=%#v", test.present, test.expected, ok, value)
+			}
+		})
+	}
+}
+
 func TestHeartbeatCreateAndPatchPayloadsSeparateOperationalState(t *testing.T) {
 	heartbeat := &Heartbeat{Name: "Cron", GracePeriod: 60, TelegramAlerts: []string{"telegram-1"}}
 	create := payloadMap(t, heartbeat)

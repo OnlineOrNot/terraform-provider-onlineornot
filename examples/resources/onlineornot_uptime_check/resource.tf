@@ -13,6 +13,9 @@ resource "onlineornot_uptime_check" "api" {
   # Email alert recipients before example.com's registration expires.
   domain_expiry_alerts = true
 
+  # Email alert recipients before the https certificate expires.
+  certificate_expiry_alerts = true
+
   assertions = [
     {
       type       = "TEXT_BODY"

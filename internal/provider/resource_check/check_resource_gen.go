@@ -113,6 +113,12 @@ func CheckResourceSchema(ctx context.Context) schema.Schema {
 				Optional: true,
 				Computed: true,
 			},
+			"certificate_expiry_alerts": schema.BoolAttribute{
+				Optional:            true,
+				Computed:            true,
+				Description:         "Alert before the TLS certificate served at the check’s https URL expires. Alerts go to the check’s email alert recipients at 14, 7, 3 and 1 day before expiry and when it expires, once per organization and host. Only uptime checks with an https URL support it. Defaults to false.",
+				MarkdownDescription: "Alert before the TLS certificate served at the check’s https URL expires. Alerts go to the check’s email alert recipients at 14, 7, 3 and 1 day before expiry and when it expires, once per organization and host. Only uptime checks with an https URL support it. Defaults to false.",
+			},
 			"confirmation_period_seconds": schema.Int64Attribute{
 				Optional:            true,
 				Computed:            true,
@@ -335,6 +341,7 @@ type CheckModel struct {
 	AuthPassword                 types.String `tfsdk:"auth_password"`
 	AuthUsername                 types.String `tfsdk:"auth_username"`
 	Body                         types.String `tfsdk:"body"`
+	CertificateExpiryAlerts      types.Bool   `tfsdk:"certificate_expiry_alerts"`
 	ConfirmationPeriodSeconds    types.Int64  `tfsdk:"confirmation_period_seconds"`
 	DiscordAlerts                types.List   `tfsdk:"discord_alerts"`
 	DomainExpiryAlerts           types.Bool   `tfsdk:"domain_expiry_alerts"`
