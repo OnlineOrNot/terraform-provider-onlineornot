@@ -255,8 +255,8 @@ func (r *CheckResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanR
 		if config.CertificateExpiryAlerts.IsNull() && !req.State.Raw.IsNull() {
 			if browser || (!plan.Url.IsNull() && !plan.Url.IsUnknown() && !isHTTPSURL(plan.Url.ValueString())) {
 				resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("certificate_expiry_alerts"), types.BoolValue(false))...)
-			} else if plan.Type.IsUnknown() || plan.Script.IsUnknown() {
-				// The check may still become a browser check during apply.
+			} else if plan.Type.IsUnknown() || plan.Script.IsUnknown() || (plan.Url.IsUnknown() && plan.CertificateExpiryAlerts.ValueBool()) {
+				// The check may still become a browser check or move to http during apply.
 				resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("certificate_expiry_alerts"), types.BoolUnknown())...)
 			}
 		}
@@ -722,6 +722,11 @@ func (r *CheckResource) Update(ctx context.Context, req resource.UpdateRequest, 
 
 	// Use the ID from state (it's stable), data from plan (user's desired state)
 	checkID := state.Id.ValueString()
+
+	// Resolve a deferred alert value once an unknown URL is known for apply.
+	if data.CertificateExpiryAlerts.IsUnknown() && !isBrowserCheckModel(data) {
+		data.CertificateExpiryAlerts = types.BoolValue(state.CertificateExpiryAlerts.ValueBool() && isHTTPSURL(data.Url.ValueString()))
+	}
 
 	check := checkModelToClient(ctx, &data, r.forcedInputType, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {

@@ -404,6 +404,36 @@ func TestCertificateExpiryAlertsTurnOffOnBrowserConversion(t *testing.T) {
 	}
 }
 
+// While the URL is unknown, the check may move to http and clear alerts, so
+// an omitted setting plans unknown and resolves to false during apply.
+func TestCertificateExpiryAlertsUnknownURLResolvesHTTP(t *testing.T) {
+	api := newCertificateExpiryAPI(t)
+	defer api.server.Close()
+	address := "onlineornot_uptime_check.test"
+	converted := certificateExpiryConfig(api.server.URL, "uptime_check", "url = terraform_data.settings.output.url", "") + `
+resource "terraform_data" "settings" {
+ input = { url = "http://api.example.com/health" }
+}`
+	resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testAccProtoV6ProviderFactories, Steps: []resource.TestStep{
+		{Config: certificateExpiryConfig(api.server.URL, "uptime_check", `url = "https://api.example.com/health"`, "certificate_expiry_alerts = true")},
+		{
+			Config: converted,
+			ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{
+				plancheck.ExpectResourceAction(address, plancheck.ResourceActionUpdate),
+				plancheck.ExpectUnknownValue(address, tfjsonpath.New("certificate_expiry_alerts")),
+			}},
+			Check: resource.ComposeTestCheckFunc(
+				resource.TestCheckResourceAttr(address, "certificate_expiry_alerts", "false"),
+				api.expectLastBodyValues("PATCH", map[string]any{
+					"url":                       "http://api.example.com/health",
+					"certificate_expiry_alerts": false,
+				}),
+			),
+		},
+		{Config: converted, PlanOnly: true},
+	}})
+}
+
 // While the type is unknown the check may become a browser check, which
 // turns alerts off, so an omitted setting plans unknown rather than true.
 func TestCertificateExpiryAlertsUnknownWhileConversionUnresolved(t *testing.T) {
