@@ -749,6 +749,12 @@
       "reason": "Imperative log ingestion does not represent managed infrastructure."
     },
     {
+      "operationId": "getLogsHistogram",
+      "status": "waived",
+      "terraform": "none",
+      "reason": "Counting runtime logs by receipt time does not represent managed infrastructure."
+    },
+    {
       "operationId": "getLogUsage",
       "status": "waived",
       "terraform": "none",
