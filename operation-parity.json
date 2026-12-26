@@ -767,6 +767,12 @@
       "reason": "Searching runtime traces does not represent managed infrastructure."
     },
     {
+      "operationId": "listTraceSummaries",
+      "status": "waived",
+      "terraform": "none",
+      "reason": "Listing runtime trace summaries does not represent managed infrastructure."
+    },
+    {
       "operationId": "submitAgentFeedback",
       "status": "waived",
       "terraform": "none",
