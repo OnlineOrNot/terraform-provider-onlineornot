@@ -749,6 +749,12 @@
       "reason": "Imperative log ingestion does not represent managed infrastructure."
     },
     {
+      "operationId": "getLogsHistogram",
+      "status": "waived",
+      "terraform": "none",
+      "reason": "Counting runtime logs by receipt time does not represent managed infrastructure."
+    },
+    {
       "operationId": "getLogUsage",
       "status": "waived",
       "terraform": "none",
@@ -765,6 +771,12 @@
       "status": "waived",
       "terraform": "none",
       "reason": "Searching runtime traces does not represent managed infrastructure."
+    },
+    {
+      "operationId": "listTraceSummaries",
+      "status": "waived",
+      "terraform": "none",
+      "reason": "Listing runtime trace summaries does not represent managed infrastructure."
     },
     {
       "operationId": "submitAgentFeedback",
