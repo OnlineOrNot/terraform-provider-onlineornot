@@ -743,6 +743,12 @@
       "reason": "Runtime log search over receipt-time windows does not represent managed infrastructure."
     },
     {
+      "operationId": "getLogsHistogram",
+      "status": "waived",
+      "terraform": "none",
+      "reason": "Runtime query over receipt-time windows; not managed infrastructure."
+    },
+    {
       "operationId": "exportOtlpLogs",
       "status": "waived",
       "terraform": "none",
@@ -765,6 +771,12 @@
       "status": "waived",
       "terraform": "none",
       "reason": "Searching runtime traces does not represent managed infrastructure."
+    },
+    {
+      "operationId": "listTraceSummaries",
+      "status": "waived",
+      "terraform": "none",
+      "reason": "Runtime query over receipt-time windows; not managed infrastructure."
     },
     {
       "operationId": "submitAgentFeedback",
